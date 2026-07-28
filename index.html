@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AJOFFICIAL-444 Spin Wheel</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --text: #e2e8f0;
+    --accent: #38bdf8;
+    --btn: #22c55e;
+    --btn-hover: #16a34a;
+    --danger: #ef4444;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 800px at 20% 10%, #1e293b, #0b1020 70%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding: 24px;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+    width: 100%;
+    max-width: 900px;
+  }
+
+  @media (min-width: 900px) {
+    .app {
+      grid-template-columns: 1.2fr 1fr;
+    }
+  }
+
+  .wheel-panel, .controls-panel {
+    background: rgba(30, 41, 59, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 16px;
+    padding: 16px;
+    backdrop-filter: blur(6px);
+  }
+
+  .wheel-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;
+  }
+
+  .pointer {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 24px solid #f59e0b;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5));
+    z-index: 2;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    background: var(--btn);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.06s ease, background 0.15s ease;
+  }
+  button:hover { background: var(--btn-hover); }
+  button:active { transform: translateY(1px); }
+  button.secondary {
+    background: #334155;
+  }
+  button.danger {
+    background: var(--danger);
+  }
+
+  .items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow: auto;
+    padding-right: 4px;
+  }
+
+  .item-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+
+  .item-row input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 0.95rem;
+    outline: none;
+  }
+
+  .add-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .add-row input {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--text);
+    outline: none;
+  }
+
+  .winner-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    text-align: center;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  /* Watermark */
+  .watermark {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background-image: url('data:image/svg+xml;utf8,\
+      <svg xmlns="http://www.w3.org/2000/svg" width="600" height="200">\
+        <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle"\
+              fill="rgba(255,255,255,0.06)" font-size="28" font-family="system-ui"\
+              transform="rotate(-25 300 100)">AJOFFICIAL-444</text>\
+      </svg>');
+    background-repeat: repeat;
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+
+<h1>✨ Spin Wheel</h1>
+
+<div class="app">
+  <!-- Wheel Panel -->
+  <div class="wheel-panel">
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheelCanvas"></canvas>
+    </div>
+
+    <div class="btn-row">
+      <button id="spinBtn">Spin</button>
+      <button id="clearWinBtn" class="secondary">Clear Winner</button>
+    </div>
+
+    <div id="winnerBox" class="winner-box" style="display:none;"></div>
+  </div>
+
+  <!-- Controls Panel -->
+  <div class="controls-panel">
+    <h3 style="margin-bottom:8px;">Wheel Items</h3>
+    <div id="itemsList" class="items-list"></div>
+
+    <div class="add-row">
+      <input id="newItemInput" type="text" placeholder="Add new item..." />
+      <button id="addBtn">Add</button>
+    </div>
+  </div>
+</div>
+
+<div class="watermark"></div>
+
+<script>
+// --- State ---
+const canvas = document.getElementById('wheelCanvas');
+const ctx = canvas.getContext('2d');
+
+let items = ['Prize 1', 'Prize 2', 'Prize 3', 'Prize 4', 'Prize 5', 'Prize 6'];
+let colors = [];
+
+// Animation state
+let isSpinning = false;
+let currentAngle = 0; // radians
+let spinVelocity = 0;
+let lastTime = 0;
+
+// --- Helpers ---
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.floor(rect.width * dpr);
+  canvas.height = Math.floor(rect.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawWheel();
+}
+
+function generateColors(n) {
+  const arr = [];
+  for (let i = 0; i < n; i++) {
+    const hue = (i * 360 / n) % 360;
+    arr.push(`hsl(${hue}, 70%, 55%)`);
+  }
+  return arr;
+}
+
+function drawWheel() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const cx = w / 2;
+  const cy = h / 2;
+  const radius = Math.min(w, h) * 0.42;
+
+  ctx.clearRect(0, 0, w, h);
+
+  if (items.length === 0) {
+    // empty wheel message
+    ctx.save();
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 16px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Add items to spin', cx, cy);
+    ctx.restore();
+    return;
+  }
+
+  const segmentAngle = (2 * Math.PI) / items.length;
+
+  // Draw segments
+  for (let i = 0; i < items.length; i++) {
+    const start = currentAngle + i * segmentAngle;
+    const end = start + segmentAngle;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, start, end);
+    ctx.closePath();
+
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+
+    // Border
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Text
+    const mid = start + segmentAngle / 2;
+    const textRadius = radius * 0.65;
+    const tx = cx + Math.cos(mid) * textRadius;
+    const ty = cy + Math.sin(mid) * textRadius;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(mid);
+    ctx.fillStyle = '#0b1020';
+    ctx.font = '700 14px system-ui';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    let label = items[i];
+    if (label.length > 18) label = label.slice(0, 16) + '…';
+
+    ctx.fillText(label, textRadius - 8, 0);
+    ctx.restore();
+  }
+
+  // Center circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 0.18, 0, 2 * Math.PI);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Outer ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+}
+
+function spin() {
+  if (isSpinning || items.length === 0) return;
+  isSpinning = true;
+  document.getElementById('winnerBox').style.display = 'none';
+
+  // Random initial kick
+  const minSpeed = 12;
+  const maxSpeed = 22;
+  spinVelocity = minSpeed + Math.random() * (maxSpeed - minSpeed); // rad/s
+
+  lastTime = performance.now();
+  requestAnimationFrame(animateSpin);
+}
+
+function animateSpin(now) {
+  const dt = (now - lastTime) / 1000; // seconds
+  lastTime = now;
+
+  // Simple easing: exponential decay
+  const friction = 0.985; // <1 slows down
+  spinVelocity *= Math.pow(friction, dt * 60);
+
+  currentAngle += spinVelocity * dt;
+
+  // Normalize angle
+  currentAngle = currentAngle % (2 * Math.PI);
+
+  drawWheel();
+
+  if (spinVelocity > 0.08) {
+    requestAnimationFrame(animateSpin);
+  } else {
+    isSpinning = false;
+    showWinner();
+  }
+}
+
+function showWinner() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  // Pointer is at top center (angle -PI/2)
+  const pointerAngle = -Math.PI / 2;
+
+  // Normalize current angle to [0, 2π)
+  let norm = currentAngle % (2 * Math.PI);
+  if (norm < 0) norm += 2 * Math.PI;
+
+  const segmentAngle = (2 * Math.PI) / items.length;
+
+  // Find which segment is under the pointer
+  // We need angle such that: (norm + i*segmentAngle) wraps around pointerAngle
+  // Easier: compute effective angle of pointer relative to wheel rotation
+  let effective = (pointerAngle - norm) % (2 * Math.PI);
+  if (effective < 0) effective += 2 * Math.PI;
+
+  const index = Math.floor(effective / segmentAngle) % items.length;
+
+  const winner = items[index];
+  const box = document.getElementById('winnerBox');
+  box.textContent = '🎉 Winner: ' + winner;
+  box.style.display = 'block';
+}
+
+// --- UI: Items management ---
+const itemsListEl = document.getElementById('itemsList');
+const newItemInput = document.getElementById('newItemInput');
+const addBtn = document.getElementById('addBtn');
+const spinBtn = document.getElementById('spinBtn');
+const clearWinBtn = document.getElementById('clearWinBtn');
+
+function renderItems() {
+  itemsListEl.innerHTML = '';
+  items.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+
+    const input = document.createElement('input');
+    input.value = item;
+    input.addEventListener('input', () => {
+      items[idx] = input.value;
+      colors = generateColors(items.length);
+      drawWheel();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.textContent = 'Remove';
+    delBtn.className = 'danger';
+    delBtn.addEventListener('click', () => {
+      if (items.length <= 1) {
+        // keep at least one
+        items[idx] = '';
+        input.value = '';
+      } else {
+        items.splice(idx, 1);
+      }
+      colors = generateColors(items.length);
+      drawWheel();
+      renderItems();
+    });
+
+    row.appendChild(input);
+    row.appendChild(delBtn);
+    itemsListEl.appendChild(row);
+  });
+
+  colors = generateColors(items.length);
+}
+
+addBtn.addEventListener('click', () => {
+  const val = newItemInput.value.trim();
+  if (!val) return;
+  items.push(val);
+  newItemInput.value = '';
+  colors = generateColors(items.length);
+  drawWheel();
+  renderItems();
+});
+
+newItemInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') addBtn.click();
+});
+
+spinBtn.addEventListener('click', spin);
+clearWinBtn.addEventListener('click', () => {
+  document.getElementById('winnerBox').style.display = 'none';
+});
+
+// --- Init ---
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+renderItems();
+drawWheel();
+</script>
+
+</body>
+</html>
